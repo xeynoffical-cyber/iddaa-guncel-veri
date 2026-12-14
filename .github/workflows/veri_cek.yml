@@ -1,0 +1,66 @@
+name: Gunluk Mac Verisi Cek
+on:
+  schedule:
+    - cron: '0 2 * * *' # Her gece Türkiye saatiyle 05:00'te otomatik çalışır
+  workflow_dispatch: # İstediğiniz an elle çalıştırma butonu ekler
+
+permissions:
+  contents: write
+
+jobs:
+  indir-ve-birlestir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Guncel Sezon CSV Dosyalarini Indir
+        run: |
+          python3 -c '
+          import urllib.request, csv, io
+
+          sezonlar = ["2526", "2627"]
+          ligler = {
+            "B1": "Belçika Pro League", "E0": "İngiltere Premier Lig",
+            "E1": "İngiltere Championship", "E2": "İngiltere League 1",
+            "E3": "İngiltere League 2", "D1": "Almanya Bundesliga",
+            "D2": "Almanya 2. Bundesliga", "SP1": "İspanya La Liga",
+            "SP2": "İspanya Segunda", "I1": "İtalya Serie A",
+            "I2": "İtalya Serie B", "F1": "Fransa Ligue 1",
+            "F2": "Fransa Ligue 2", "N1": "Hollanda Eredivisie",
+            "P1": "Portekiz Liga Portugal", "T1": "Türkiye Süper Lig",
+            "SC0": "İskoçya Premiership", "G1": "Yunanistan Süper Lig"
+          }
+
+          tum_satirlar = [["LIG","Date","HomeTeam","AwayTeam","FTHG","FTAG","FTR","HTHG","HTAG","HTR","B365H","B365D","B365A"]]
+          headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+
+          for s in sezonlar:
+            for kod, ad in ligler.items():
+              url = f"https://football-data.co.uk{s}/{kod}.csv"
+              try:
+                req = urllib.request.Request(url, headers=headers)
+                veri = urllib.request.urlopen(req, timeout=15).read().decode("utf-8-sig", errors="ignore")
+                okuyucu = csv.DictReader(io.StringIO(veri))
+                for r in okuyucu:
+                  if r.get("FTHG") and r.get("FTAG") and r.get("B365H"):
+                    tum_satirlar.append([
+                      ad, r.get("Date",""), r.get("HomeTeam",""), r.get("AwayTeam",""),
+                      r.get("FTHG",""), r.get("FTAG",""), r.get("FTR",""),
+                      r.get("HTHG",""), r.get("HTAG",""), r.get("HTR",""),
+                      r.get("B365H",""), r.get("B365D",""), r.get("B365A","")
+                    ])
+              except Exception as e:
+                pass
+
+          with open("guncel_maclar.csv", "w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerows(tum_satirlar)
+          print("Toplam cekilen mac:", len(tum_satirlar)-1)
+          '
+
+      - name: GitHub Deposuna Kaydet
+        run: |
+          git config user.name "Veri Botu"
+          git config user.email "bot@github.com"
+          git add guncel_maclar.csv
+          git commit -m "Guncel mac verileri eklendi" || exit 0
+          git push
