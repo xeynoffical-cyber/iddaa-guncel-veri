@@ -1,8 +1,8 @@
 name: Gunluk Mac Verisi Cek
 on:
   schedule:
-    - cron: '0 2 * * *' # Her gece Türkiye saatiyle 05:00'te otomatik çalışır
-  workflow_dispatch: # İstediğiniz an elle çalıştırma butonu ekler
+    - cron: '0 2 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -18,7 +18,6 @@ jobs:
           python3 -c '
           import urllib.request, csv, io
 
-          # 2021-2022 sezonundan bugüne (Aralık 2026) kadar tüm sezonlar
           sezonlar = ["2122", "2223", "2324", "2425", "2526", "2627"]
           ligler = {
             "B1": "Belçika Pro League", "E0": "İngiltere Premier Lig",
@@ -33,7 +32,7 @@ jobs:
           }
 
           tum_satirlar = [["LIG","Date","HomeTeam","AwayTeam","FTHG","FTAG","FTR","HTHG","HTAG","HTR","B365H","B365D","B365A"]]
-          headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+          headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 
           for s in sezonlar:
             for kod, ad in ligler.items():
@@ -51,7 +50,7 @@ jobs:
                       r.get("B365H",""), r.get("B365D",""), r.get("B365A","")
                     ])
               except Exception as e:
-                pass
+                print("Atlandi:", url, e)
 
           with open("guncel_maclar.csv", "w", newline="", encoding="utf-8") as f:
             csv.writer(f).writerows(tum_satirlar)
